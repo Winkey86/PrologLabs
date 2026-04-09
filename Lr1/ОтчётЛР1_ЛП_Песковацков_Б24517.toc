@@ -1,0 +1,11 @@
+\xpg@aux {}{russian}
+\contentsline {section}{\numberline {1}Введение}{2}{section.1}%
+\contentsline {section}{\numberline {2}Структура базы знаний}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Факты}{2}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Ключевые сигнатуры реализованных предикатов}{2}{subsection.2.2}%
+\contentsline {section}{\numberline {3}Реализация рекурсии и сложных отношений}{3}{section.3}%
+\contentsline {section}{\numberline {4}Примеры запросов (REPL)}{3}{section.4}%
+\contentsline {section}{\numberline {5}Валидация БЗ и тестирование}{4}{section.5}%
+\contentsline {section}{\numberline {6}Визуализация дерева}{4}{section.6}%
+\contentsline {section}{\numberline {7}Заключение}{4}{section.7}%
+\contentsline {section}{\numberline {8}Список использованных источников}{5}{section.8}%

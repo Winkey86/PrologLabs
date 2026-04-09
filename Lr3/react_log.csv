@@ -1,0 +1,13 @@
+iteration,state,diagnosed_fault,confidence,severity,command
+1,normal,overheating,0.0800,low,"Stop vehicle, cool engine, inspect radiator and thermostat"
+2,overheat_state,battery_failure,0.1404,low,"Check battery health (CCA), clean terminals, replace battery if needed"
+3,alt_state,alternator_failure,0.6392,medium,"Check alternator belt and charging voltage; service alternator"
+4,battery_state,battery_failure,0.7152,medium,"Check battery health (CCA), clean terminals, replace battery if needed"
+5,misfire_state,ignition_misfire,0.7468,medium,"Inspect spark plugs/coils and run cylinder-specific diagnostics"
+6,fuel_state,fuel_system_fault,0.4140,low,"Inspect injectors, fuel pressure regulator, and air-fuel control"
+7,coolant_leak_state,cooling_system_leak,0.5838,medium,"Pressure-test cooling circuit and repair coolant leak"
+8,normal,overheating,0.0800,low,"Stop vehicle, cool engine, inspect radiator and thermostat"
+9,overheat_state,cooling_system_leak,0.4720,low,"Pressure-test cooling circuit and repair coolant leak"
+10,alt_state,alternator_failure,0.6908,medium,"Check alternator belt and charging voltage; service alternator"
+11,battery_state,overheating,0.0800,low,"Stop vehicle, cool engine, inspect radiator and thermostat"
+12,misfire_state,ignition_misfire,0.6272,medium,"Inspect spark plugs/coils and run cylinder-specific diagnostics"

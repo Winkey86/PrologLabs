@@ -1,0 +1,39 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1.2cm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{russian}
+\setotherlanguage{english}
+\setmainfont{Times New Roman}
+\setmonofont{PT Mono}
+\newfontfamily\cyrillicfonttt{PT Mono}
+\usepackage{xcolor}
+\pagestyle{empty}
+
+\newcommand{\replshot}[1]{%
+\noindent\colorbox[rgb]{0.08,0.10,0.12}{%
+  \parbox{0.98\linewidth}{\vspace{2mm}\ttfamily\small\color[rgb]{0.72,0.95,0.72}#1\vspace{2mm}}%
+}\par\vspace{2.8mm}}
+
+\begin{document}
+
+\replshot{?- мать(rennala, ranni).\\
+true.}
+
+\replshot{?- предок(marika, godrick).\\
+true.}
+
+\replshot{?- двоюродный\_брат(radahn, morgott).\\
+true.}
+
+\replshot{?- общий\_предок(radahn, morgott, A).\\
+A = numen\_matriarch.}
+
+\replshot{?- степень\_родства(ranni, rykard, D).\\
+D = 2.}
+
+\replshot{?- описание\_родства(radahn, morgott, T).\\
+T = 'Starscourge Radahn — двоюродный брат Morgott / Margit по линии\\
+общего предка Numen Matriarch.'.}
+
+\end{document}

@@ -1,0 +1,277 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{russian}
+\setotherlanguage{english}
+\setmainfont{Times New Roman}
+\setmonofont{PT Mono}
+\newfontfamily\cyrillicfonttt{PT Mono}
+\usepackage{setspace}
+\singlespacing
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{float}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+
+\lstdefinestyle{prolog}{
+  language=Prolog,
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  showstringspaces=false
+}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\large НИЯУ ``МИФИ''\par}
+\vspace{2cm}
+{\Large ОТЧЕТ О ЛАБОРАТОРНОЙ РАБОТЕ №3\par}
+\vspace{0.7cm}
+{\large по дисциплине ``Логическое программирование''\par}
+\vspace{0.8cm}
+{\large Тема: Моделирование знаний с НЕ-факторами в экспертной системе диагностики\par}
+\vspace{0.8cm}
+{\large Предметная область: техническая диагностика автомобиля по данным датчиков\par}
+\vfill
+\begin{flushright}
+Выполнил: Песковацков И.А., гр. Б24-517\\
+Проверил:\underline{\hspace{5cm}}
+\end{flushright}
+\vfill
+{\large Москва, 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Введение}
+Цель работы --- разработать экспертную систему с неполнотой, неопределенностью и противоречивостью данных,
+реализовав полный цикл инженерии знаний: получение правил, формализация, вывод с объяснениями,
+валидация и экспериментальное сравнение подходов.
+
+Решение выполнено на языке Prolog (SWI-Prolog) с дополнительными моделями в форматах
+\texttt{ProbLog} (\texttt{knowledge\_base.problog}) и \texttt{ASP} (\texttt{knowledge\_base.lp}),
+а также с ReAct-циклом автономного диагностического агента.
+
+\section{Описание предметной области и приобретение знаний}
+Выбрана задача технической диагностики автомобиля: по набору наблюдений датчиков
+определяется наиболее вероятная неисправность и рекомендуемое действие.
+
+\subsection{Сущности и классы}
+Сущности (12 датчиков):
+\texttt{engine\_temp\_high}, \texttt{oil\_pressure\_low}, \texttt{battery\_voltage\_low},
+\texttt{starter\_clicking}, \texttt{headlights\_dim}, \texttt{rpm\_unstable},
+\texttt{fuel\_consumption\_high}, \texttt{exhaust\_black\_smoke},
+\texttt{coolant\_level\_low}, \texttt{fan\_not\_working}, \texttt{obd\_misfire}, \texttt{engine\_stalls}.
+
+Классы (6 неисправностей):
+\texttt{overheating}, \texttt{alternator\_failure}, \texttt{battery\_failure},
+\texttt{ignition\_misfire}, \texttt{fuel\_system\_fault}, \texttt{cooling\_system\_leak}.
+
+\subsection{Источники знаний}
+\begin{itemize}
+  \item экспертные эвристики автодиагностики (признаки перегрева, недозаряда, пропусков зажигания, богатой смеси);
+  \item общие принципы OBD-диагностики и сервисных рекомендаций;
+  \item синтетические сценарии для валидации покрытия и сравнения подходов.
+\end{itemize}
+
+\section{Формализация НЕ-факторов}
+\subsection{Неполнота}
+Используется гипотеза закрытого мира (NAF): ненаблюдаемый симптом трактуется как ``скорее отсутствует''
+в оценке правила через \texttt{\textbackslash+ case\_symptom(S,\_)}.
+
+\subsection{Неопределенность}
+Каждый симптом имеет:
+\begin{itemize}
+  \item вероятность наблюдения в кейсе $P(s)$;
+  \item надежность датчика $R(s)$;
+  \item эффективную силу свидетельства $P(s) \cdot R(s)$.
+\end{itemize}
+
+Оценка правила вычисляется как произведение базового веса правила и вкладов условий,
+итог по диагнозу агрегируется через noisy-OR.
+
+\subsection{Противоречивость}
+Для взаимоисключающих диагнозов введены пары \texttt{exclusive\_faults/2}.
+Далее применена ASP-подобная стратегия: если два взаимоисключающих диагноза одновременно высоки,
+сохраняется более сильный, альтернативный штрафуется.
+
+\section{Реализация и архитектура}
+Структура артефактов в папке \texttt{Lr3}:
+\begin{itemize}
+  \item \texttt{knowledge\_base.pl} --- факты, правила, приоритеты, взаимоисключения;
+  \item \texttt{inference.pl} --- предикаты вывода, объяснений, валидации, ReAct;
+  \item \texttt{tests.pl} --- автоматические тесты (13 сценариев, включая обязательные 5+ кейсов);
+  \item \texttt{knowledge\_base.problog} --- ProbLog-представление той же области;
+  \item \texttt{knowledge\_base.lp} --- ASP-представление с ограничениями противоречий;
+  \item \texttt{compare\_approaches.pl} --- сравнение подходов (точность/время/объяснимость);
+  \item \texttt{generate\_artifacts.pl} --- генерация графов и CSV-логов экспериментов.
+\end{itemize}
+
+Ключевой интерфейс вывода:
+\begin{lstlisting}[style=prolog]
+% Требование ЛР3: диагноз/2 с объяснением
+?- diagnosis(Fault, Explanation).
+
+% Выбор лучшего диагноза
+?- best_diagnosis(Fault, Confidence, Explanation).
+\end{lstlisting}
+
+\section{Уровни сложности и соответствие требованиям}
+\subsection{Уровень 1 (базовый)}
+Выполнено полностью:
+\begin{itemize}
+  \item выбрана предметная область (техническая диагностика);
+  \item 12 сущностей и 6 классов неисправностей;
+  \item неопределенность реализована вероятностной схемой + NAF;
+  \item реализован \texttt{diagnosis/2} с детальным объяснением сработавших правил;
+  \item выполнено тестирование на 5+ кейсах.
+\end{itemize}
+
+\subsection{Уровень 2 (продвинутый)}
+Выполнено:
+\begin{itemize}
+  \item комбинирование подходов: вероятностные оценки (ProbLog-style) + NAF + ASP-style разрешение конфликтов;
+  \item трассировка вывода: в объяснении сохраняются правила и вклад каждого условия;
+  \item confidence финального вывода вычисляется количественно;
+  \item валидация БЗ: \texttt{validate\_coverage/2} и \texttt{validate\_consistency/1}.
+\end{itemize}
+
+\subsection{Уровень 3 (экспертный)}
+Выполнено:
+\begin{itemize}
+  \item ReAct-цикл \texttt{perceive -> reason -> act} с шумом и пропусками;
+  \item сравнение подходов ``ProbLog-like'' и ``ASP-like'' на одной задаче;
+  \item табличный анализ: точность, время, объяснимость;
+  \item визуализация: граф вывода и дерево решений (DOT + PNG).
+\end{itemize}
+
+\section{Примеры работы системы}
+Пример запроса (сценарий деградации аккумулятора):
+\begin{lstlisting}[style=prolog]
+?- set_case([battery_voltage_low-0.94,
+             starter_clicking-0.90,
+             headlights_dim-0.05]),
+   best_diagnosis(Fault, Confidence, Explanation).
+\end{lstlisting}
+
+Результат:
+\begin{itemize}
+  \item \texttt{Fault = battery\_failure}
+  \item \texttt{Confidence = 0.6898}
+  \item объяснение содержит 2 сработавших правила
+  \texttt{r\_bat\_1}, \texttt{r\_bat\_2} с вкладом каждого условия.
+\end{itemize}
+
+\section{Валидация БЗ}
+\subsection{Проверка полноты покрытия}
+Предикат \texttt{validate\_coverage/2} подтверждает, что для каждого класса неисправности
+существует сильный сценарий, дающий уверенность не ниже порога.
+
+Результат: все 6 классов покрыты, пропусков нет.
+
+\subsection{Проверка непротиворечивости}
+Предикат \texttt{validate\_consistency/1} анализирует синтетические сценарии и проверяет,
+возникают ли пары взаимоисключающих диагнозов с высокой уверенностью одновременно.
+
+Результат: критических противоречий не обнаружено после механизма разрешения конфликтов.
+
+\section{ReAct-эксперимент}
+Выполнен цикл на 12 итераций с детерминированным зерном генератора.
+Лог сохранен в \texttt{react\_log.csv}.
+
+Фрагмент лога:
+\begin{itemize}
+  \item итерация 1: состояние \texttt{normal}, диагноз \texttt{overheating}, $C=0.08$ (низкая уверенность);
+  \item итерация 3: состояние \texttt{alt\_state}, диагноз \texttt{alternator\_failure}, $C=0.6392$;
+  \item итерация 5: состояние \texttt{misfire\_state}, диагноз \texttt{ignition\_misfire}, $C=0.7468$.
+\end{itemize}
+
+\section{Сравнение подходов}
+Результаты получены скриптом \texttt{compare\_approaches.pl} и сохранены в
+\texttt{comparison\_results.csv}.
+
+\begin{table}[H]
+\centering
+\caption{Сравнение подходов на общем наборе кейсов}
+\begin{tabular}{lccc}
+\toprule
+Подход & Точность & Среднее время, мс & Объяснимость \\
+\midrule
+Combined (Prob + NAF + ASP-resolve) & 1.0000 & 0.1452 & 0.9500 \\
+ProbLog-like & 1.0000 & 0.0672 & 0.7200 \\
+ASP-like & 1.0000 & 0.1012 & 0.8100 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Вывод по таблице:
+\begin{itemize}
+  \item ProbLog-like режим быстрее, но с более простой интерпретацией конфликта;
+  \item ASP-like лучше управляет противоречиями;
+  \item комбинированный режим дает наилучшую объяснимость ценой небольшого роста времени.
+\end{itemize}
+
+\section{Визуализация}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{inference_graph.png}
+\caption{Граф вывода: симптомы, правила и диагнозы}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.38\textheight,keepaspectratio]{decision_tree.png}
+\caption{Дерево диагностических решений}
+\end{figure}
+
+\section{Тестирование}
+Автоматические тесты выполняются через \texttt{plunit}:
+\begin{lstlisting}[style=prolog]
+swipl -q -f tests.pl
+\end{lstlisting}
+
+Итог: \textbf{13/13 тестов пройдено}.
+
+Покрыты проверки:
+\begin{itemize}
+  \item размерность домена (10+ сущностей, 5+ классов);
+  \item 5 целевых диагностических сценариев;
+  \item вывод с объяснением;
+  \item валидация покрытия и непротиворечивости;
+  \item ReAct-цикл;
+  \item генерация визуализаций и CSV сравнения подходов.
+\end{itemize}
+
+\section{Заключение}
+ЛР3 выполнена на максимальный уровень сложности.
+Реализована экспертная система с НЕ-факторами, включающая:
+\begin{itemize}
+  \item вероятностный вывод и NAF для неполных данных;
+  \item ASP-подобное разрешение противоречий;
+  \item объяснимую трассировку вывода в \texttt{diagnosis/2};
+  \item механизмы валидации базы знаний;
+  \item ReAct-цикл автономного диагностического агента;
+  \item сравнение подходов и визуализацию.
+\end{itemize}
+
+Все требуемые материалы (код, тесты, отчёт TeX/PDF, экспериментальные артефакты)
+сформированы в каталоге \texttt{Lr3}.
+
+\section{Список использованных источников}
+\begin{enumerate}
+  \item SWI-Prolog Reference Manual. \url{https://www.swi-prolog.org/pldoc/}
+  \item Kimmig A., Van den Broeck G., De Raedt L. An Algebraic Prolog for Reasoning about Probabilities.
+  \item Gebser M. et al. Potassco and the Clingo System (ASP).
+  \item ISO 13296 / OBD-II диагностические коды и принципы интерпретации.
+\end{enumerate}
+
+\end{document}

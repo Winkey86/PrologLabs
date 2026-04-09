@@ -1,0 +1,161 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{russian}
+\setotherlanguage{english}
+\setmainfont{Times New Roman}
+\setmonofont{PT Mono}
+\newfontfamily\cyrillicfonttt{PT Mono}
+\usepackage{setspace}
+\singlespacing
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{graphicx}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+
+\lstdefinestyle{prolog}{
+  language=Prolog,
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  showstringspaces=false
+}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\large НИЯУ ``МИФИ''\par}
+\vspace{2cm}
+{\Large ОТЧЕТ О ЛАБОРАТОРНОЙ РАБОТЕ №1\par}
+\vspace{0.7cm}
+{\large по дисциплине ``Логическое программирование''\par}
+\vspace{0.8cm}
+{\large Тема: Генеалогические отношения и рекурсивный вывод в SWI-Prolog\par}
+\vspace{0.8cm}
+{\large Предметная область: семейное древо Elden Ring\par}
+\vfill
+\begin{flushright}
+Выполнил: Песковацков И.А., гр. Б24-517\\
+Проверил:\underline{\hspace{5cm}}
+\end{flushright}
+\vfill
+{\large Москва, 2026\par}
+\end{titlepage}
+
+\section{Введение}
+Цель работы --- построить базу знаний генеалогического дерева на языке Prolog,
+реализовать предикаты родства произвольной степени с использованием рекурсии,
+выполнить анализ и валидацию дерева, а также продемонстрировать автоматическую
+генерацию отчётных артефактов (DOT и HTML+SVG).
+
+В качестве предметной области выбрано семейное древо из вселенной \textit{Elden Ring}
+(схема из файла \texttt{image.png}). Для покрытия всех требований ЛР1 добавлены
+несколько технических персон-потомков, не нарушающих основные связи исходного дерева.
+
+\section{Структура базы знаний}
+\subsection{Факты}
+В файле \texttt{family.pl} описаны:
+\begin{itemize}
+  \item персонажи: \texttt{персона/1} (более 30 персон);
+  \item базовые атрибуты: \texttt{мужчина/1}, \texttt{женщина/1}, \texttt{имя/2};
+  \item родительские связи: \texttt{родитель/2};
+  \item расширенные атрибуты уровня 2: \texttt{год\_рождения/2}, \texttt{год\_смерти/2},
+  \texttt{место/2}, \texttt{профессия/2}.
+\end{itemize}
+
+\subsection{Ключевые сигнатуры реализованных предикатов}
+\textbf{Уровень 1 (обязательные):}
+\begin{itemize}
+  \item \texttt{родитель/2}, \texttt{мужчина/1}, \texttt{женщина/1}
+  \item \texttt{мать/2}, \texttt{отец/2}, \texttt{дедушка/2}, \texttt{бабушка/2}
+  \item \texttt{брат/2}, \texttt{сестра/2}, \texttt{дядя/2}, \texttt{тётя/2}
+  \item \texttt{предок/2}, \texttt{потомок/2}
+  \item \texttt{двоюродный\_брат/2}, \texttt{троюродная\_сестра/2}
+\end{itemize}
+
+\textbf{Уровень 2 (анализ и валидация):}
+\begin{itemize}
+  \item \texttt{поколение/2}
+  \item \texttt{общий\_предок/3} (ближайший общий предок)
+  \item \texttt{степень\_родства/3} (длина кратчайшего пути в графе родства)
+  \item \texttt{нет\_циклов/0}
+  \item \texttt{логичные\_возрасты/0}
+  \item \texttt{нет\_конфликтов\_предков/0}
+\end{itemize}
+
+\textbf{Уровень 3 (экспорт и генерация):}
+\begin{itemize}
+  \item \texttt{описание\_родства/3}
+  \item \texttt{экспорт\_dot/1}
+  \item \texttt{экспорт\_html\_svg/1}
+  \item бонус: \texttt{все\_пути\_родства/3}
+\end{itemize}
+
+\section{Реализация рекурсии и сложных отношений}
+Рекурсивные предикаты \texttt{предок/2} и \texttt{потомок/2} реализованы через базовый
+случай (прямое родительство) и рекурсивный переход по цепочке предков.
+
+Сложные предикаты \texttt{двоюродный\_брат/2} и \texttt{троюродная\_сестра/2}
+реализованы через общий предок на фиксированной глубине:
+\begin{itemize}
+  \item двоюродные --- общий предок на глубине 2;
+  \item троюродные --- общий предок на глубине 4;
+  \item дополнительная проверка отсеивает более близкие родственные связи.
+\end{itemize}
+
+\section{Примеры запросов (REPL)}
+Ниже приведены скриншоты 6 нетривиальных запросов в SWI-Prolog с результатами.
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth,height=0.43\textheight,keepaspectratio]{repl_screens.pdf}
+\caption{Скриншоты REPL: обязательные и расширенные запросы ЛР1 (6 примеров)}
+\end{figure}
+
+\section{Валидация БЗ и тестирование}
+Тесты оформлены в \texttt{tests.pl} через \texttt{plunit}. Покрываются:
+\begin{itemize}
+  \item требования уровня 1 (базовые, производные, рекурсивные и сложные отношения);
+  \item требования уровня 2 (метаданные, аналитика, проверки корректности);
+  \item требования уровня 3 (генерация текста, экспорт DOT/HTML+SVG, бонусные пути).
+\end{itemize}
+
+Команда запуска:
+\begin{lstlisting}[style=prolog]
+swipl -q -f tests.pl
+\end{lstlisting}
+
+\section{Визуализация дерева}
+Исходная схема семейного древа:
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{image.png}
+\caption{Семейное древо Elden Ring (исходный материал для ЛР1)}
+\end{figure}
+
+На уровне 3 дополнительно реализованы:
+\begin{itemize}
+  \item экспорт графа в GraphViz DOT (файл \texttt{family\_tree.dot});
+  \item генерация HTML со встроенным SVG (файл \texttt{family\_tree.html}).
+\end{itemize}
+
+\section{Заключение}
+Все требования ТЗ ЛР1 выполнены:
+\begin{itemize}
+  \item уровень 1 --- реализована БЗ (15+ персон, 3+ поколений), обязательные и сложные предикаты, 10+ тестов;
+  \item уровень 2 --- добавлены атрибуты, аналитические предикаты и валидация целостности дерева;
+  \item уровень 3 --- реализованы генерация текстового описания, экспорт DOT, HTML+SVG и бонусный поиск всех путей родства.
+\end{itemize}
+
+\section{Список использованных источников}
+\begin{enumerate}
+  \item SWI-Prolog Reference Manual. \url{https://www.swi-prolog.org/pldoc/}
+  \item Triska M. The Power of Prolog. \url{https://www.metalevel.at/prolog}
+  \item Материалы по лору Elden Ring (семейное древо, предоставленное в задании).
+\end{enumerate}
+
+\end{document}

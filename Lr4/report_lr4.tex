@@ -1,0 +1,321 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{russian}
+\setotherlanguage{english}
+\setmainfont{Times New Roman}
+\setmonofont{PT Mono}
+\newfontfamily\cyrillicfonttt{PT Mono}
+\usepackage{setspace}
+\singlespacing
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{graphicx}
+\usepackage{longtable}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+
+\lstdefinestyle{python}{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  showstringspaces=false
+}
+
+\lstdefinestyle{prolog}{
+  language=Prolog,
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  showstringspaces=false
+}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\large НИЯУ ``МИФИ''\par}
+\vspace{2cm}
+{\Large ОТЧЕТ О ЛАБОРАТОРНОЙ РАБОТЕ №4\par}
+\vspace{0.7cm}
+{\large по дисциплине ``Логическое программирование''\par}
+\vspace{0.8cm}
+{\large Тема: Реализация интерпретатора Prolog на Python\par}
+\vspace{0.8cm}
+{\large Вариант: Мини-интерпретатор с SLD-резолюцией, backtracking, cut и NAF\par}
+\vfill
+\begin{flushright}
+Выполнил: Песковацков И.А., гр. Б24-517\\
+Проверил:\underline{\hspace{5cm}}
+\end{flushright}
+\vfill
+{\large Москва, 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Введение}
+Цель работы --- разработать собственный интерпретатор подмножества языка Prolog на Python 3.8+ и
+реализовать основные механизмы логического программирования:
+\begin{itemize}
+  \item парсинг фактов, правил и запросов;
+  \item унификацию термов;
+  \item SLD-резолюцию с поиском в глубину и backtracking;
+  \item встроенные предикаты, арифметику и списки;
+  \item продвинутые конструкции уровня 3: cut, NAF, dynamic predicates.
+\end{itemize}
+
+Также выполнено сравнение с SWI-Prolog на наборе тестовых запросов и подготовлен полный комплект артефактов:
+исходный код, unit-тесты, примеры, документация и отчет.
+
+\section{Архитектура системы}
+\subsection{Структура проекта}
+Проект размещен в директории \texttt{Lr4}:
+\begin{itemize}
+  \item \texttt{prolog\_interpreter/terms.py} --- модели термов и клауз;
+  \item \texttt{prolog\_interpreter/lexer.py}, \texttt{parser.py} --- лексический и синтаксический анализ;
+  \item \texttt{prolog\_interpreter/unification.py} --- унификация и подстановки;
+  \item \texttt{prolog\_interpreter/knowledge\_base.py} --- БЗ и индексация первого аргумента;
+  \item \texttt{prolog\_interpreter/resolution.py} --- SLD-резолюция, backtracking, trace, статистика;
+  \item \texttt{prolog\_interpreter/builtins.py} --- встроенные предикаты;
+  \item \texttt{prolog\_interpreter/engine.py} --- high-level API;
+  \item \texttt{prolog\_interpreter/cli.py}, \texttt{repl.py} --- интерфейс запуска;
+  \item \texttt{examples/genealogy.pl} --- пример БЗ из домена ЛР1;
+  \item \texttt{tests/} --- тесты \texttt{pytest};
+  \item \texttt{scripts/benchmark\_vs\_swi.py} --- сравнительное тестирование.
+\end{itemize}
+
+\subsection{Ключевые классы и сущности}
+\begin{itemize}
+  \item \texttt{Atom}, \texttt{Variable}, \texttt{Number}, \texttt{Compound} --- AST термов;
+  \item \texttt{Clause(head, body)} --- правило или факт;
+  \item \texttt{KnowledgeBase} --- mutable-хранилище клауз;
+  \item \texttt{Resolver} --- движок вывода;
+  \item \texttt{PrologInterpreter} --- фасад для \texttt{consult/query}.
+\end{itemize}
+
+\section{Поддерживаемое подмножество Prolog}
+\subsection{Грамматика (упрощенное BNF)}
+\begin{lstlisting}[style=prolog]
+program      ::= clause*
+clause       ::= callable "." | callable ":-" goal_list "."
+goal_list    ::= goal ("," goal)*
+goal         ::= "!" | "\+" goal | term relop term
+               | term "is" arith_expr | term
+term         ::= atom | variable | number
+               | atom "(" goal ("," goal)* ")"
+               | "[" [goal ("," goal)* ["|" goal]] "]"
+relop        ::= "=" | "\=" | "<" | ">" | "=<" | ">=" | "=:=" | "=\="
+arith_expr   ::= term { ("+" | "-" | "*" | "/" | "mod") term }
+\end{lstlisting}
+
+\subsection{Поддержанные возможности}
+\begin{itemize}
+  \item Уровень 1: факты, правила, запросы, переменные, SLD + backtracking, отсутствие решений;
+  \item Уровень 2: списки, \texttt{append/member/length}, \texttt{is}, арифметика и сравнения, трассировка, метрики;
+  \item Уровень 3: \texttt{!}, \texttt{\textbackslash+}, \texttt{assert/retract}, сравнение со SWI-Prolog.
+\end{itemize}
+
+\section{Алгоритмы}
+\subsection{Унификация}
+Реализован рекурсивный алгоритм унификации двух термов с накоплением подстановки.
+Проверка occur-check поддерживается опционально (параметр \texttt{occur\_check}).
+
+\begin{lstlisting}[style=python,caption={Схема функции unify (упрощенно)}]
+def unify(left, right, subst):
+    left = walk(left, subst)
+    right = walk(right, subst)
+    if left == right:
+        return subst
+    if is_var(left):
+        return bind(left, right, subst)
+    if is_var(right):
+        return bind(right, left, subst)
+    if both_atoms_or_numbers_and_equal(left, right):
+        return subst
+    if both_compound_same_functor_arity(left, right):
+        for a, b in zip(left.args, right.args):
+            subst = unify(a, b, subst)
+            if subst is None:
+                return None
+        return subst
+    return None
+\end{lstlisting}
+
+\subsection{SLD-резолюция и backtracking}
+Вывод реализован через DFS и генераторы Python:
+\begin{enumerate}
+  \item выбирается первая цель из текущего списка;
+  \item для пользовательского предиката из БЗ выбираются подходящие клаузы (с индексацией);
+  \item выполняется унификация цели с головой клаузы;
+  \item рекурсивно доказывается тело клаузы и оставшиеся цели;
+  \item при неуспехе происходит откат и выбор альтернативной клаузы.
+\end{enumerate}
+
+\begin{lstlisting}[style=python,caption={Идея функции prove(goals)}]
+if goals is empty:
+    yield substitution
+else:
+    goal, rest = goals[0], goals[1:]
+    for subst1 in prove_goal(goal, subst):
+        yield from prove(rest, subst1)
+\end{lstlisting}
+
+\subsection{Cut и NAF}
+\texttt{Cut} (\texttt{!}) реализован внутренним управляющим сигналом \texttt{CutSignal} с областью действия на текущий вызов предиката.
+Это отменяет дальнейший backtracking к альтернативным правилам данного предиката.
+
+\texttt{Negation as Failure} (\texttt{\textbackslash+ Goal}) реализована как:
+попытка доказать \texttt{Goal}; если есть хотя бы одно решение --- отрицание ложно, иначе истинно.
+
+\section{Примеры работы}
+\subsection{Фрагмент БЗ (генеалогия)}
+\begin{lstlisting}[style=prolog]
+mother(X, Y) :- parent(X, Y), female(X).
+grandparent(X, Y) :- parent(X, Z), parent(Z, Y).
+ancestor(X, Y) :- parent(X, Y).
+ancestor(X, Y) :- parent(X, Z), ancestor(Z, Y).
+preferred_parent(X, Y) :- mother(X, Y), !.
+preferred_parent(X, Y) :- father(X, Y).
+\end{lstlisting}
+
+\subsection{Примеры запросов}
+\begin{lstlisting}[style=prolog]
+?- mother(X, maria).
+X = elena
+
+?- append(X, Y, [a,b]).
+X = [],      Y = [a,b]
+X = [a],     Y = [b]
+X = [a,b],   Y = []
+
+?- X is 2+3*4, X > 10.
+X = 14
+\end{lstlisting}
+
+\section{Тестирование}
+\subsection{Автоматические тесты}
+Тесты реализованы на \texttt{pytest}:
+\begin{itemize}
+  \item \texttt{test\_unification.py} --- корректность унификации;
+  \item \texttt{test\_parser.py} --- парсинг фактов/правил/запросов;
+  \item \texttt{test\_resolution.py} --- интеграционные сценарии уровней 1--3.
+\end{itemize}
+
+Команда запуска:
+\begin{lstlisting}[style=python]
+.venv/bin/python -m pytest
+\end{lstlisting}
+
+Результат:
+\begin{lstlisting}[style=python]
+21 passed in 0.03s
+\end{lstlisting}
+
+\subsection{Покрытие требований уровней}
+\begin{longtable}{p{0.50\textwidth}p{0.40\textwidth}}
+\toprule
+Требование & Статус \\
+\midrule
+Парсинг фактов/правил/запросов & Выполнено \\
+Унификация с подстановками & Выполнено \\
+SLD + DFS + backtracking & Выполнено \\
+Обработка отсутствия решений & Выполнено \\
+Списки и list-унификация & Выполнено \\
+\texttt{append/3, member/2, length/2} & Выполнено \\
+\texttt{is/2} и арифметические операторы & Выполнено \\
+Сравнения \texttt{<,>,=<,>=,=:=,=\textbackslash=} & Выполнено \\
+Трассировка и метрики резолюции & Выполнено \\
+Cut (\texttt{!}) & Выполнено \\
+NAF (\texttt{\textbackslash+}) & Выполнено \\
+Dynamic predicates \texttt{assert/retract} & Выполнено (факты) \\
+\bottomrule
+\end{longtable}
+
+\section{Сравнение с SWI-Prolog (уровень 3)}
+\subsection{Методика}
+Выполнен прогон одинаковых запросов на:
+\begin{itemize}
+  \item собственном интерпретаторе;
+  \item SWI-Prolog (\texttt{swipl}) с той же БЗ \texttt{examples/genealogy.pl}.
+\end{itemize}
+Результаты сохранены в \texttt{benchmark\_results.csv}.
+
+\subsection{Результаты производительности и корректности}
+\begin{longtable}{p{0.34\textwidth}rrrr}
+\toprule
+Запрос & Наш count & SWI count & Наш ms & SWI ms \\
+\midrule
+\texttt{parent(ivan, X)} & 2 & 2 & 0.097 & 15.016 \\
+\texttt{mother(X, maria)} & 1 & 1 & 0.125 & 9.174 \\
+\texttt{grandparent(ivan, X)} & 3 & 3 & 0.082 & 8.019 \\
+\texttt{ancestor(ivan, roman)} & 1 & 1 & 0.206 & 8.672 \\
+\texttt{member(X, [a,b,c,d,e])} & 5 & 5 & 0.070 & 15.255 \\
+\texttt{append(X, Y, [a,b,c,d])} & 5 & 5 & 0.086 & 12.861 \\
+\texttt{length([a,b,c,d,e,f], N)} & 1 & 1 & 0.066 & 8.146 \\
+\texttt{X is 2+3*7, X > 20} & 1 & 1 & 0.058 & 8.290 \\
+\texttt{preferred\_parent(X, maria)} & 1 & 1 & 0.101 & 8.074 \\
+\texttt{only\_child(roman)} & 2 & 2 & 0.136 & 8.078 \\
+\bottomrule
+\end{longtable}
+
+\textbf{Вывод:} по числу решений результаты совпадают на всех тестах.
+По времени данный микробенчмарк показывает преимущество мини-интерпретатора из-за
+малого размера задачи и отсутствия накладных расходов запуска SWI как отдельного процесса.
+
+\subsection{Матрица фич}
+\begin{longtable}{p{0.55\textwidth}p{0.18\textwidth}p{0.18\textwidth}}
+\toprule
+Фича & Custom & SWI \\
+\midrule
+Факты/правила/запросы & yes & yes \\
+SLD + backtracking & yes & yes \\
+Списки и list builtins & yes & yes \\
+Арифметика и сравнения & yes & yes \\
+Cut и NAF & yes & yes \\
+\texttt{assert/retract} & facts only & yes \\
+Операторные приоритеты (полные) & partial & yes \\
+\bottomrule
+\end{longtable}
+
+\section{Ограничения и улучшения}
+\begin{itemize}
+  \item \texttt{assert/1} и \texttt{retract/1} поддерживают факты; расширение на правила возможно;
+  \item операторы с пользовательскими приоритетами (\texttt{op/3}) не реализованы;
+  \item отсутствует оптимизация TCO/tabling;
+  \item не реализованы DCG и модульная система.
+\end{itemize}
+
+Потенциальные улучшения:
+\begin{itemize}
+  \item полноценный Pratt-parser для операторного синтаксиса;
+  \item более продвинутая индексная структура БЗ;
+  \item отдельный визуализатор дерева доказательства;
+  \item поддержка rules в \texttt{assert/retract}.
+\end{itemize}
+
+\section{Заключение}
+В ЛР4 реализован собственный интерпретатор Prolog на Python с полным покрытием уровней 1--3:
+\begin{itemize}
+  \item реализованы парсинг, унификация, SLD-резолюция и backtracking;
+  \item добавлены списки, арифметика, встроенные предикаты, трассировка и метрики;
+  \item реализованы cut, NAF и динамическая модификация БЗ;
+  \item выполнено сравнение с SWI-Prolog и получено совпадение по корректности на контрольном наборе запросов.
+\end{itemize}
+
+Таким образом, все ключевые требования лабораторной работы выполнены.
+
+\section{Список источников}
+\begin{enumerate}
+  \item SWI-Prolog Reference Manual. \url{https://www.swi-prolog.org/pldoc/}
+  \item Bratko I. Prolog Programming for Artificial Intelligence.
+  \item Lloyd J.W. Foundations of Logic Programming.
+  \item Triska M. The Power of Prolog. \url{https://www.metalevel.at/prolog}
+\end{enumerate}
+
+\end{document}

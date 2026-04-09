@@ -1,0 +1,25 @@
+\xpg@aux {}{russian}
+\contentsline {section}{\numberline {1}Введение}{2}{section.1}%
+\contentsline {section}{\numberline {2}Архитектура системы}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Структура проекта}{2}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Ключевые классы и сущности}{3}{subsection.2.2}%
+\contentsline {section}{\numberline {3}Поддерживаемое подмножество Prolog}{3}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Грамматика (упрощенное BNF)}{3}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Поддержанные возможности}{3}{subsection.3.2}%
+\contentsline {section}{\numberline {4}Алгоритмы}{3}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Унификация}{3}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}SLD-резолюция и backtracking}{4}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Cut и NAF}{4}{subsection.4.3}%
+\contentsline {section}{\numberline {5}Примеры работы}{4}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Фрагмент БЗ (генеалогия)}{4}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Примеры запросов}{5}{subsection.5.2}%
+\contentsline {section}{\numberline {6}Тестирование}{5}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Автоматические тесты}{5}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Покрытие требований уровней}{5}{subsection.6.2}%
+\contentsline {section}{\numberline {7}Сравнение с SWI-Prolog (уровень 3)}{6}{section.7}%
+\contentsline {subsection}{\numberline {7.1}Методика}{6}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}Результаты производительности и корректности}{6}{subsection.7.2}%
+\contentsline {subsection}{\numberline {7.3}Матрица фич}{6}{subsection.7.3}%
+\contentsline {section}{\numberline {8}Ограничения и улучшения}{7}{section.8}%
+\contentsline {section}{\numberline {9}Заключение}{7}{section.9}%
+\contentsline {section}{\numberline {10}Список источников}{7}{section.10}%

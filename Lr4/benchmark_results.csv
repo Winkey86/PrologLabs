@@ -1,0 +1,11 @@
+query,custom_count,swi_count,custom_time_ms,swi_time_ms
+"parent(ivan, X)",2,2,0.097,15.016
+"mother(X, maria)",1,1,0.125,9.174
+"grandparent(ivan, X)",3,3,0.082,8.019
+"ancestor(ivan, roman)",1,1,0.206,8.672
+"member(X, [a,b,c,d,e])",5,5,0.070,15.255
+"append(X, Y, [a,b,c,d])",5,5,0.086,12.861
+"length([a,b,c,d,e,f], N)",1,1,0.066,8.146
+"X is 2+3*7, X > 20",1,1,0.058,8.290
+"preferred_parent(X, maria)",1,1,0.101,8.074
+only_child(roman),2,2,0.136,8.078

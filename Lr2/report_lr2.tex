@@ -1,0 +1,153 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{russian}
+\setotherlanguage{english}
+\setmainfont{Times New Roman}
+\setmonofont{PT Mono}
+\newfontfamily\cyrillicfonttt{PT Mono}
+\usepackage{setspace}
+\singlespacing
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{graphicx}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+
+\lstdefinestyle{prolog}{
+  language=Prolog,
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  showstringspaces=false
+}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\large НИЯУ ``МИФИ''\par}
+\vspace{2cm}
+{\Large ОТЧЕТ О ЛАБОРАТОРНОЙ РАБОТЕ №2\par}
+\vspace{0.7cm}
+{\large по дисциплине ``Логическое программирование''\par}
+\vspace{0.8cm}
+{\large Тема: Составление расписания с ограничениями на языке SWI-Prolog\par}
+\vspace{0.8cm}
+{\large Предметная область: синтетическое расписание программы Software Engineer (MIT-style curriculum)\par}
+\vfill
+\begin{flushright}
+Выполнил: Песковацков И.А., гр. Б24-517\\
+Проверил:\underline{\hspace{5cm}}
+\end{flushright}
+\vfill
+{\large Москва, 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section*{Справка}
+\addcontentsline{toc}{section}{Справка}
+Разработана база знаний расписания в SWI-Prolog с покрытием уровней 1--3 ЛР2:
+базовые запросы, валидация корректности, генерация через CLP(FD), экспорт и визуализация.
+
+Параметры модели: 5 групп, 10 предметов, 5 преподавателей, 10 аудиторий,
+30 фактов фиксированного расписания и 30 генерируемых занятий.
+
+\section{Введение}
+Цель работы --- смоделировать расписание учебных занятий как БЗ Prolog,
+реализовать аналитические запросы и продемонстрировать автоматическое построение
+валидного расписания на ограничениях.
+
+\section{Описание решения}
+\subsection{Схема БЗ}
+Основной факт расписания:
+\begin{lstlisting}[style=prolog]
+lesson(Group, Subject, Teacher, Day, Slot, Room).
+\end{lstlisting}
+
+Совместимые с ТЗ русские имена поддержаны алиасами:
+\texttt{'занятие'/6}, \texttt{'свободна\_аудитория'/3}, \texttt{'нагрузка\_группы'/2},
+\texttt{'окна\_в\_расписании'/2}, \texttt{'нет\_конфликтов\_групп'/0},
+\texttt{'нет\_конфликтов\_преподавателей'/0}, \texttt{'нет\_конфликтов\_аудиторий'/0},
+\texttt{'можно\_переставить'/2}.
+
+\subsection{Уровень 1 (базовый)}
+Реализованы обязательные требования:
+\begin{itemize}
+  \item БЗ: 5 групп, 10 предметов, 5 преподавателей, 10 аудиторий, неделя 5x6;
+  \item запросы анализа расписания (в \texttt{queries.pl}) --- 25 примеров;
+  \item обязательные предикаты \texttt{free\_room/3}, \texttt{group\_load/2},
+  \texttt{windows\_in\_schedule/2} и русские алиасы.
+\end{itemize}
+
+\subsection{Уровень 2 (продвинутый)}
+Добавлены проверки корректности и аналитика:
+\begin{itemize}
+  \item \texttt{no\_group\_conflicts/0}, \texttt{no\_teacher\_conflicts/0}, \texttt{no\_room\_conflicts/0};
+  \item \texttt{all\_lessons\_valid/0} (тип аудитории и вместимость);
+  \item \texttt{min\_load\_day/3}, \texttt{windows\_in\_schedule/2}, \texttt{overloaded\_teacher/2};
+  \item \texttt{can\_swap/2} и алиас \texttt{'можно\_переставить'/2}.
+\end{itemize}
+
+Результат проверки фиксированного расписания: конфликтов нет,
+все занятия валидны по ограничениям аудитории.
+
+\subsection{Уровень 3 (экспертный, CLP(FD))}
+Генератор реализован предикатами \texttt{generate\_schedule/1} и
+\texttt{generate\_schedule\_with\_penalty/2}.
+
+Ограничения генерации:
+\begin{itemize}
+  \item временные слоты: 30 (5 дней x 6 пар), домен \texttt{1..30};
+  \item отсутствие конфликтов по группе, преподавателю и аудитории;
+  \item совместимость аудитории по типу и вместимости;
+  \item равномерность: не более 2 пар в день на группу, активность минимум 3 дня в неделю;
+  \item минимизация окон: минимизируется суммарный \texttt{WindowPenalty} в \texttt{labeling}.
+\end{itemize}
+
+Выходные артефакты уровня 3:
+\begin{itemize}
+  \item CSV: \texttt{schedule\_generated.csv};
+  \item визуализация: \texttt{schedule\_visualization.svg} и \texttt{schedule\_visualization.png}.
+\end{itemize}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth,height=0.55\textheight,keepaspectratio]{schedule_visualization.png}
+\caption{Сгенерированное расписание (минимальная визуализация по группам)}
+\end{figure}
+
+\section{Тестирование и результаты}
+Автоматическая проверка выполнена через \texttt{plunit} в \texttt{tests.pl}.
+Покрыты требования уровней 1--3: сущности, обязательные предикаты,
+русские алиасы, валидация, генерация, балансировка и экспорт.
+
+Команда запуска:
+\begin{lstlisting}[style=prolog]
+swipl -q -f tests.pl
+\end{lstlisting}
+
+Итог: \textbf{21/21 тестов пройдено}.
+
+\section{Заключение}
+Все требования ЛР2 выполнены:
+\begin{itemize}
+  \item уровень 1 --- реализована полная БЗ и 10+ запросов;
+  \item уровень 2 --- реализованы проверки конфликтов, метрики и рекомендации;
+  \item уровень 3 --- реализован рабочий CLP(FD)-генератор с ограничениями,
+  минимизацией окон, экспортом CSV и визуализацией.
+\end{itemize}
+
+\section{Список использованных источников}
+\begin{enumerate}
+  \item SWI-Prolog Reference Manual. \url{https://www.swi-prolog.org/pldoc/}
+  \item Triska M. The Power of Prolog. \url{https://www.metalevel.at/prolog}
+  \item ГОСТ 7.32-2017. Отчет о научно-исследовательской работе.
+\end{enumerate}
+
+\end{document}

@@ -1,0 +1,15 @@
+digraph decision_tree {
+  node [shape=box];
+  root [label="Start diagnosis"];
+  t1 [label="engine_temp_high?"];
+  t2 [label="battery_voltage_low?"];
+  t3 [label="obd_misfire?"];
+  t4 [label="fuel_consumption_high?"];
+  root -> t1; root -> t2; root -> t3; root -> t4;
+  t1 -> overheating [label="yes"];
+  t1 -> cooling_system_leak [label="yes + coolant_low"];
+  t2 -> alternator_failure [label="yes + lights_dim"];
+  t2 -> battery_failure [label="yes + starter_clicking"];
+  t3 -> ignition_misfire [label="yes"];
+  t4 -> fuel_system_fault [label="yes + black_smoke"];
+}

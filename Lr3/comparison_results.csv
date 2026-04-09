@@ -1,0 +1,4 @@
+approach,accuracy,avg_time_ms,explainability_score
+combined,1.0000,0.1452,0.9500
+problog,1.0000,0.0672,0.7200
+asp,1.0000,0.1012,0.8100

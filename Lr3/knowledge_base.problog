@@ -1,0 +1,43 @@
+% ProbLog model for the same domain (single-case template).
+% The probabilities below are examples and can be edited per scenario.
+
+0.95::sym(engine_temp_high).
+0.90::sym(coolant_level_low).
+0.85::sym(fan_not_working).
+0.20::sym(oil_pressure_low).
+0.10::sym(battery_voltage_low).
+0.05::sym(starter_clicking).
+0.10::sym(headlights_dim).
+0.08::sym(rpm_unstable).
+0.10::sym(fuel_consumption_high).
+0.10::sym(exhaust_black_smoke).
+0.05::sym(obd_misfire).
+0.06::sym(engine_stalls).
+
+% Closed-world assumption via negation-as-failure.
+naf_absent(X) :- \+ sym(X).
+
+% Diagnoses.
+diag(overheating) :- sym(engine_temp_high), sym(coolant_level_low), sym(fan_not_working).
+diag(overheating) :- sym(engine_temp_high), sym(oil_pressure_low).
+
+diag(alternator_failure) :- sym(battery_voltage_low), sym(headlights_dim).
+diag(alternator_failure) :- sym(battery_voltage_low), sym(engine_stalls).
+
+diag(battery_failure) :- sym(battery_voltage_low), sym(starter_clicking), naf_absent(headlights_dim).
+
+diag(ignition_misfire) :- sym(obd_misfire), sym(rpm_unstable).
+diag(ignition_misfire) :- sym(obd_misfire), sym(engine_stalls).
+
+diag(fuel_system_fault) :- sym(fuel_consumption_high), sym(exhaust_black_smoke).
+diag(fuel_system_fault) :- sym(rpm_unstable), sym(fuel_consumption_high), naf_absent(obd_misfire).
+
+diag(cooling_system_leak) :- sym(coolant_level_low), sym(engine_temp_high), naf_absent(fan_not_working).
+diag(cooling_system_leak) :- sym(coolant_level_low).
+
+query(diag(overheating)).
+query(diag(alternator_failure)).
+query(diag(battery_failure)).
+query(diag(ignition_misfire)).
+query(diag(fuel_system_fault)).
+query(diag(cooling_system_leak)).

@@ -1,0 +1,11 @@
+feature,custom,swi
+Факты и правила,yes,yes
+Унификация,yes,yes
+SLD + backtracking,yes,yes
+Списки,yes,yes
+is/2 и сравнения,yes,yes
+append/member/length,yes,yes
+Cut (!),yes,yes
+NAF (\\+),yes,yes
+assert/retract,facts only,yes
+Операторы приоритетов,partial,yes
